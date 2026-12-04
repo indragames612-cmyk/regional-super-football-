@@ -17,15 +17,16 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Preparar Godot, Java, SDK e chave de debug
+      - name: Usar configurações Android do container Godot
         run: |
           export HOME=/root
           export XDG_CONFIG_HOME=/root/.config
           export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
           export ANDROID_HOME=/usr/lib/android-sdk
-          mkdir -p /root/.config/godot /root/.android
-          if [ ! -f /root/.android/debug.keystore ]; then keytool -genkeypair -keystore /root/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"; fi
-      - name: Importar projeto e exportar APK
+          echo "HOME=$HOME; JAVA_HOME=$JAVA_HOME; ANDROID_HOME=$ANDROID_HOME"
+          ls -ld "$JAVA_HOME" "$ANDROID_HOME" /root/debug.keystore
+          grep -R 'export/android/java_sdk_path\|export/android/android_sdk_path\|export/android/debug_keystore' /root/.config/godot/editor_settings-*.tres || true
+      - name: Exportar APK
         run: |
           export HOME=/root
           export XDG_CONFIG_HOME=/root/.config
@@ -33,23 +34,10 @@ jobs:
           export ANDROID_HOME=/usr/lib/android-sdk
           unzip -q Regional-Super-Football-source.zip -d source
           cd source/regional-super-football-godot
-          sed -i '/^\[preset\.0\.options\]$/a keystore/debug="/root/.android/debug.keystore"' export_presets.cfg
+          sed -i '/^\[preset\.0\.options\]$/a keystore/debug="/root/debug.keystore"' export_presets.cfg
           sed -i '/^\[preset\.0\.options\]$/a keystore/debug_user="androiddebugkey"' export_presets.cfg
           sed -i '/^\[preset\.0\.options\]$/a keystore/debug_password="android"' export_presets.cfg
           godot --headless --editor --path . --import --quit
-          for SETTINGS in /root/.config/godot/editor_settings-4.tres /root/.config/godot/editor_settings-4.2.tres /root/.config/godot/editor_settings-4.2.2.tres; do
-            printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\n' > "$SETTINGS"
-            cat >> "$SETTINGS" <<'SETTINGS_EOF'
-          export/android/java_sdk_path = "/usr/lib/jvm/java-17-openjdk-amd64"
-          export/android/android_sdk_path = "/usr/lib/android-sdk"
-          export/android/debug_keystore = "/root/.android/debug.keystore"
-          export/android/debug_keystore_user = "androiddebugkey"
-          export/android/debug_keystore_pass = "android"
-          SETTINGS_EOF
-          done
-          echo "Confirmando configuração imediatamente antes da exportação"
-          grep -H 'export/android/java_sdk_path\|export/android/android_sdk_path\|export/android/debug_keystore' /root/.config/godot/editor_settings-*.tres
-          ls -ld "$JAVA_HOME" "$ANDROID_HOME" /root/.android/debug.keystore
           mkdir -p "$GITHUB_WORKSPACE/build"
           godot --headless --verbose --path . --export-debug "Android APK (debug)" "$GITHUB_WORKSPACE/build/RegionalSuperFootball-debug.apk"
           test -s "$GITHUB_WORKSPACE/build/RegionalSuperFootball-debug.apk"
