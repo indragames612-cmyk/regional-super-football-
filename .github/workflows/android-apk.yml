@@ -31,16 +31,17 @@ jobs:
         run: |
           unzip -q Regional-Super-Football-source.zip -d source
           cd source/regional-super-football-godot
-          python3 - <<'PY'
-          from pathlib import Path
-          preset = Path("export_presets.cfg")
-          text = preset.read_text()
-          marker = "[preset.0.options]\n"
-          config = marker + 'keystore/debug="/root/.android/debug.keystore"\nkeystore/debug_user="androiddebugkey"\nkeystore/debug_password="android"\n'
-          if marker not in text:
-              raise SystemExit("Preset Android não encontrado")
-          preset.write_text(text.replace(marker, config, 1))
-          PY
+          awk '
+          /^\[preset\.0\.options\]$/ {
+            print
+            print "keystore/debug=\"/root/.android/debug.keystore\""
+            print "keystore/debug_user=\"androiddebugkey\""
+            print "keystore/debug_password=\"android\""
+            next
+          }
+          { print }
+          ' export_presets.cfg > export_presets.ci.cfg
+          mv export_presets.ci.cfg export_presets.cfg
           godot --headless --editor --path . --import --quit
           mkdir -p "$GITHUB_WORKSPACE/build"
           godot --headless --verbose --path . --export-debug "Android APK (debug)" "$GITHUB_WORKSPACE/build/RegionalSuperFootball-debug.apk"
