@@ -1,0 +1,54 @@
+name: Android APK (debug)
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  export-apk:
+    name: Exportar APK Android de teste
+    runs-on: ubuntu-22.04
+    container:
+      image: barichello/godot-ci:4.2.2
+    steps:
+      - name: Baixar o repositório
+        uses: actions/checkout@v4
+      - name: Preparar chave de depuração e templates do Godot
+        run: |
+          mkdir -p ~/.local/share/godot/export_templates ~/.config/godot /root/.android
+          if [ -d /root/.config/godot ]; then cp -a /root/.config/godot/. ~/.config/godot/; fi
+          if [ -d /root/.local/share/godot/export_templates/4.2.2.stable ]; then
+            cp -a /root/.local/share/godot/export_templates/4.2.2.stable ~/.local/share/godot/export_templates/
+          fi
+          if [ ! -f /root/.android/debug.keystore ]; then
+            keytool -genkeypair -v -keystore /root/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
+      - name: Importar o projeto e exportar o APK
+        run: |
+          unzip -q Regional-Super-Football-source.zip -d source
+          cd source/regional-super-football-godot
+          python3 - <<'PY'
+          from pathlib import Path
+          preset = Path("export_presets.cfg")
+          text = preset.read_text()
+          marker = "[preset.0.options]\n"
+          config = marker + 'keystore/debug="/root/.android/debug.keystore"\nkeystore/debug_user="androiddebugkey"\nkeystore/debug_password="android"\n'
+          if marker not in text:
+              raise SystemExit("Preset Android não encontrado")
+          preset.write_text(text.replace(marker, config, 1))
+          PY
+          godot --headless --editor --path . --import --quit
+          mkdir -p "$GITHUB_WORKSPACE/build"
+          godot --headless --verbose --path . --export-debug "Android APK (debug)" "$GITHUB_WORKSPACE/build/RegionalSuperFootball-debug.apk"
+          test -s "$GITHUB_WORKSPACE/build/RegionalSuperFootball-debug.apk"
+      - name: Guardar APK como artefato
+        uses: actions/upload-artifact@v4
+        with:
+          name: Regional-Super-Football-Android-debug
+          path: build/RegionalSuperFootball-debug.apk
+          if-no-files-found: error
+          retention-days: 30
