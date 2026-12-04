@@ -17,24 +17,33 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Configurar Godot, Java e Android SDK
+      - name: Fixar caminhos do Android SDK, Java e da chave debug
         run: |
-          mkdir -p ~/.local/share/godot/export_templates ~/.config/godot /root/.android
-          if [ -d /root/.config/godot ]; then cp -a /root/.config/godot/. ~/.config/godot/; fi
-          if [ -d /root/.local/share/godot/export_templates/4.2.2.stable ]; then cp -a /root/.local/share/godot/export_templates/4.2.2.stable ~/.local/share/godot/export_templates/; fi
+          export HOME=/root
+          export XDG_CONFIG_HOME=/root/.config
+          export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+          export ANDROID_HOME=/usr/lib/android-sdk
+          mkdir -p /root/.config/godot /root/.android
           if [ ! -f /root/.android/debug.keystore ]; then keytool -genkeypair -keystore /root/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"; fi
-          for SETTINGS in "$HOME/.config/godot/editor_settings-4.tres" "$HOME/.config/godot/editor_settings-4.2.tres"; do
-            if [ ! -f "$SETTINGS" ]; then printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\n' > "$SETTINGS"; fi
-            cat >> "$SETTINGS" <<'SETTINGS_EOF'
+          cat > /root/.config/godot/editor_settings-4.tres <<'SETTINGS_EOF'
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
           export/android/java_sdk_path = "/usr/lib/jvm/java-17-openjdk-amd64"
           export/android/android_sdk_path = "/usr/lib/android-sdk"
           export/android/debug_keystore = "/root/.android/debug.keystore"
           export/android/debug_keystore_user = "androiddebugkey"
           export/android/debug_keystore_pass = "android"
           SETTINGS_EOF
-          done
+          cp /root/.config/godot/editor_settings-4.tres /root/.config/godot/editor_settings-4.2.tres
+          echo "HOME=$HOME; JAVA_HOME=$JAVA_HOME; ANDROID_HOME=$ANDROID_HOME"
+          ls -ld "$JAVA_HOME" "$ANDROID_HOME" /root/.android/debug.keystore
+          cat /root/.config/godot/editor_settings-4.tres
       - name: Exportar APK
         run: |
+          export HOME=/root
+          export XDG_CONFIG_HOME=/root/.config
+          export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+          export ANDROID_HOME=/usr/lib/android-sdk
           unzip -q Regional-Super-Football-source.zip -d source
           cd source/regional-super-football-godot
           sed -i '/^\[preset\.0\.options\]$/a keystore/debug="/root/.android/debug.keystore"' export_presets.cfg
